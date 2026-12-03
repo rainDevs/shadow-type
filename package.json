@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "arena-server": "node server/arena-server.js",
+    "gen:art": "node scripts/generate-arena-art.mjs",
     "gen:warrior": "node scripts/generate-warrior.cjs",
     "test": "node --test \"tests/*.test.js\""
   },
