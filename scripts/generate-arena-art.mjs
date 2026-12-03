@@ -9,21 +9,22 @@ const svg = (w, h, body, defs = '', scale = 2) =>
 
 // Flat shape: fill, deep shade on the right/bottom half, light rim on the left/top edge, ink outline.
 let uid = 0
-function shape(d, { fill, deep, light, w, h, dark = 0 }) {
+function shape(d, { fill, deep, light, w, h, dark = 0, noShade = false }) {
   const n = ++uid
   return (
     `<clipPath id="s${n}"><path d="M0 0H${w * 0.55}L${w * 0.2} ${h}H0Z"/></clipPath>` +
     `<clipPath id="r${n}"><path d="M${w * 0.5} 0H${w}V${h}H${w * 0.2}Z"/></clipPath>` +
     `<path d="${d}" fill="${fill}" stroke="${SHARED.ink}" stroke-width="3" stroke-linejoin="round"/>` +
-    `<path d="${d}" fill="${deep}" opacity="0.55" clip-path="url(#r${n})"/>` +
+    (noShade ? '' : `<path d="${d}" fill="${deep}" opacity="0.55" clip-path="url(#r${n})"/>`) +
     (dark ? `<path d="${d}" fill="${SHARED.ink}" opacity="${dark}"/>` : '') +
     `<path d="${d}" fill="none" stroke="${light}" stroke-width="3" stroke-linejoin="round" clip-path="url(#s${n})"/>`
   )
 }
 
+const WOOD = '#6b4226'
 const MANE = {
-  'hero-1': 'M30 20 L2 6 L12 20 L0 28 L12 32 L6 44 L26 36 Z',
-  'hero-2': 'M10 40 L4 22 L12 26 L10 4 L20 18 L26 0 L30 18 L40 10 L38 28 L36 40 Z',
+  'hero-1': 'M30 20 L3 7 L12 20 L3 28 L12 32 L7 44 L26 36 Z',
+  'hero-2': 'M10 40 L4 22 L12 26 L10 4 L20 18 L26 2 L30 18 L40 10 L38 28 L36 40 Z',
   'hero-3': 'M34 10 Q8 2 2 30 Q0 44 8 47 Q8 34 18 30 L36 36 Z',
 }
 const FACE = 'M22 14 Q40 12 42 28 Q40 42 28 42 Q20 40 20 30 Z'
@@ -32,7 +33,7 @@ function headBody(id, t, w = 48, h = 48) {
   const o = { deep: t.deep, light: t.light, w, h }
   return (
     shape(MANE[id], { ...o, fill: t.primary }) +
-    shape(FACE, { ...o, fill: SHARED.skin }) +
+    shape(FACE, { ...o, fill: SHARED.skin, noShade: true }) +
     `<rect x="33" y="22" width="6" height="4" fill="${SHARED.ink}"/><rect x="34" y="22" width="2" height="2" fill="${SHARED.paper}"/>`
   )
 }
@@ -41,8 +42,8 @@ function weaponBody(id, t, o) {
   const steel = { ...o, fill: SHARED.steel }
   if (id === 'hero-2') {
     return (
-      shape('M12 2 H18 V82 H12 Z', { ...o, fill: SHARED.skin, dark: 0.3 }) +
-      shape('M17 12 Q30 10 30 28 Q30 46 17 44 Z', steel) +
+      shape('M12 2 H18 V82 H12 Z', { ...o, fill: WOOD }) +
+      shape('M17 12 Q28 10 28 28 Q28 46 17 44 Z', steel) +
       shape('M11 52 H19 V60 H11 Z', { ...o, fill: t.primary })
     )
   }
@@ -54,14 +55,14 @@ function weaponBody(id, t, o) {
     )
   }
   return (
-    shape('M13 2 H17 V16 H13 Z', { ...o, fill: SHARED.skin, dark: 0.3 }) +
+    shape('M13 2 H17 V16 H13 Z', { ...o, fill: WOOD }) +
     shape('M5 12 H25 V17 H5 Z', { ...o, fill: t.primary }) +
     shape('M12 17 H18 L17 76 L15 83 L13 76 Z', steel)
   )
 }
 
 const SHAPES = {
-  legB: (o, dark = 0.35) => shape('M6 2 H20 L21 62 L25 74 Q27 82 20 82 H2 L3 72 L5 60 Z', { ...o, fill: o.fill, dark }),
+  legB: (o, dark = 0.35) => shape('M5 2 H18 L19 62 L22 74 Q24 82 18 82 H3 L4 72 L5 60 Z', { ...o, fill: o.fill, dark }),
   legF: (o) => SHAPES.legB(o, 0),
   armB: (o, dark = 0.35) =>
     shape('M5 2 H17 L19 46 Q20 62 11 62 Q2 62 3 46 Z', { ...o, dark }) +
@@ -77,6 +78,7 @@ const SHAPES = {
 }
 
 export function partSvg(heroId, joint) {
+  uid = 0
   const t = HERO_THEME[heroId]
   const [w, h] = RIG_LAYOUT[joint].size
   const o = { fill: t.primary, deep: t.deep, light: t.light, w, h }
@@ -86,6 +88,7 @@ export function partSvg(heroId, joint) {
 }
 
 export function portraitSvg(heroId) {
+  uid = 0
   const t = HERO_THEME[heroId]
   const o = { fill: t.primary, deep: t.deep, light: t.light, w: 128, h: 128 }
   const body =
@@ -107,7 +110,10 @@ const STAGE = {
   sky: () =>
     stage(
       `<rect width="${W}" height="${H}" fill="url(#g)"/>` +
-        Array.from({ length: 60 }, (_, i) => `<circle cx="${(i * 197) % W}" cy="${(i * 89) % 380}" r="${1 + (i % 3) * 0.6}" fill="${BRIGHT}" opacity="${0.4 + (i % 4) * 0.15}"/>`).join('') +
+        Array.from({ length: 60 }, (_, i) => {
+          const h = (i * 2654435761 + 12345) >>> 0 // small deterministic hash
+          return `<circle cx="${h % W}" cy="${(h >>> 11) % 380}" r="${1 + (i % 3) * 0.6}" fill="${BRIGHT}" opacity="${0.85 + (i % 4) * 0.05}"/>`
+        }).join('') +
         `<circle cx="900" cy="190" r="150" fill="${BRIGHT}" opacity="0.12"/><circle cx="900" cy="190" r="100" fill="${BRIGHT}"/>` +
         `<circle cx="870" cy="170" r="16" fill="#c9d6ee"/><circle cx="925" cy="215" r="22" fill="#c9d6ee"/><circle cx="915" cy="150" r="9" fill="#c9d6ee"/>`,
       `<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020c20"/><stop offset="1" stop-color="${NAVY}"/></linearGradient>`,
@@ -124,7 +130,7 @@ const STAGE = {
           const top = 300 + (i % 2) * 70
           return (
             `<path d="M${x} ${GROUND_TOP + 10} V${top + 20} L${x + 14} ${top} L${x + 30} ${top + 18} L${x + 52} ${top - 6} L${x + 60} ${top + 22} V${GROUND_TOP + 10} Z" fill="#0d2f66" stroke="${NAVY}" stroke-width="4" stroke-linejoin="round"/>` +
-            `<path d="M${x + 2} ${GROUND_TOP} V${top + 22}" stroke="#7fb2ff" stroke-width="4"/>` +
+            `<path d="M${x + 2} ${GROUND_TOP} V${top + 22}" stroke="#f0f6ff" stroke-width="4"/>` +
             `<rect x="${x + 6}" y="${top + 60}" width="48" height="6" fill="${NAVY}" opacity="0.5"/><rect x="${x + 6}" y="${top + 120}" width="48" height="6" fill="${NAVY}" opacity="0.5"/>`
           )
         })
@@ -133,10 +139,11 @@ const STAGE = {
   ground: () =>
     stage(
       `<rect x="0" y="${GROUND_TOP}" width="${W}" height="87" fill="#13356e"/>` +
-        `<rect x="0" y="${GROUND_TOP}" width="${W}" height="6" fill="#bcd6ff"/>` +
+        `<rect x="0" y="${GROUND_TOP}" width="${W}" height="6" fill="#fcfefe"/>` +
         `<rect x="0" y="${GROUND_TOP + 6}" width="${W}" height="14" fill="#0d2a5c"/>` +
-        Array.from({ length: 9 }, (_, i) => `<path d="M${i * 160 + 20} ${GROUND_TOP + 20} V${H}" stroke="${NAVY}" stroke-width="4"/>`).join('') +
-        `<path d="M0 ${GROUND_TOP + 52} H${W}" stroke="${NAVY}" stroke-width="4"/>`,
+        Array.from({ length: 8 }, (_, i) => `<path d="M${i * 160 + 20} ${GROUND_TOP + 20} V${H}" stroke="${NAVY}" stroke-width="4"/>`).join('') +
+        `<path d="M0 ${GROUND_TOP + 52} H${W}" stroke="${NAVY}" stroke-width="4"/>` +
+        [200, 640, 1080].map((x) => `<ellipse cx="${x + 30}" cy="${GROUND_TOP + 8}" rx="60" ry="14" fill="#ff7a1a" opacity="0.4"/><rect x="${x}" y="${GROUND_TOP + 4}" width="60" height="7" rx="3" fill="#fff3d6"/><rect x="${x + 12}" y="${GROUND_TOP + 5}" width="36" height="4" fill="#ffb347"/>`).join(''),
     ),
   fore: () =>
     stage(
@@ -150,7 +157,10 @@ const STAGE = {
     ),
 }
 
-export const stageSvg = (layer) => STAGE[layer]()
+export const stageSvg = (layer) => {
+  uid = 0
+  return STAGE[layer]()
+}
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const out = (p, s) => {

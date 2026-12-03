@@ -40,3 +40,9 @@ test('stage layers and urls', () => {
   }
   assert.equal(partUrl('hero-1', 'head'), '/parts/hero-1/head.svg')
 })
+
+test('rig covers exactly the joints and art is deterministic', () => {
+  assert.deepEqual(Object.keys(RIG_LAYOUT).sort(), [...JOINTS].sort())
+  assert.equal(partSvg('hero-1', 'torso'), partSvg('hero-1', 'torso'))
+  assert.equal(stageSvg('sky'), stageSvg('sky'))
+})
